@@ -9,52 +9,57 @@ import sys
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tasks.json")
 
 
-def load_tasks(path=DATA_FILE):
-    """Load tasks from the JSON data file. Returns an empty list if none exists."""
+def _load_store(path=DATA_FILE):
+    """Load the full store (tasks + next_id counter). Creates a fresh one if none exists."""
     if not os.path.exists(path):
-        return []
+        return {"next_id": 1, "tasks": []}
     with open(path, "r") as f:
         return json.load(f)
 
 
-def save_tasks(tasks, path=DATA_FILE):
-    """Save the given list of tasks to the JSON data file."""
+def _save_store(store, path=DATA_FILE):
+    """Save the full store to the JSON data file."""
     with open(path, "w") as f:
-        json.dump(tasks, f, indent=2)
+        json.dump(store, f, indent=2)
 
 
 def add_task(description, path=DATA_FILE):
-    """Add a new task with the given description. Returns the new task's id."""
-    tasks = load_tasks(path)
-    new_id = (max((t["id"] for t in tasks), default=0)) + 1
-    tasks.append({"id": new_id, "description": description, "done": False})
-    save_tasks(tasks, path)
+    """Add a new task with the given description. Returns the new task's id.
+
+    IDs are never reused, even after deletion — the counter only increases.
+    """
+    store = _load_store(path)
+    new_id = store["next_id"]
+    store["tasks"].append({"id": new_id, "description": description, "done": False})
+    store["next_id"] += 1
+    _save_store(store, path)
     return new_id
 
 
 def list_tasks(path=DATA_FILE):
     """Return all tasks."""
-    return load_tasks(path)
+    return _load_store(path)["tasks"]
 
 
 def mark_done(task_id, path=DATA_FILE):
     """Mark the task with the given id as done. Returns True if found, False otherwise."""
-    tasks = load_tasks(path)
-    for task in tasks:
+    store = _load_store(path)
+    for task in store["tasks"]:
         if task["id"] == task_id:
             task["done"] = True
-            save_tasks(tasks, path)
+            _save_store(store, path)
             return True
     return False
 
 
 def delete_task(task_id, path=DATA_FILE):
     """Delete the task with the given id. Returns True if found, False otherwise."""
-    tasks = load_tasks(path)
-    remaining = [t for t in tasks if t["id"] != task_id]
-    if len(remaining) == len(tasks):
+    store = _load_store(path)
+    remaining = [t for t in store["tasks"] if t["id"] != task_id]
+    if len(remaining) == len(store["tasks"]):
         return False
-    save_tasks(remaining, path)
+    store["tasks"] = remaining
+    _save_store(store, path)
     return True
 
 
