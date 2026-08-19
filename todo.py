@@ -37,6 +37,27 @@ def list_tasks(path=DATA_FILE):
     return load_tasks(path)
 
 
+def mark_done(task_id, path=DATA_FILE):
+    """Mark the task with the given id as done. Returns True if found, False otherwise."""
+    tasks = load_tasks(path)
+    for task in tasks:
+        if task["id"] == task_id:
+            task["done"] = True
+            save_tasks(tasks, path)
+            return True
+    return False
+
+
+def delete_task(task_id, path=DATA_FILE):
+    """Delete the task with the given id. Returns True if found, False otherwise."""
+    tasks = load_tasks(path)
+    remaining = [t for t in tasks if t["id"] != task_id]
+    if len(remaining) == len(tasks):
+        return False
+    save_tasks(remaining, path)
+    return True
+
+
 def format_task_line(task):
     status = "x" if task["done"] else " "
     return f"[{status}] {task['id']}. {task['description']}"
@@ -51,6 +72,12 @@ def main():
 
     subparsers.add_parser("list", help="List all tasks")
 
+    done_parser = subparsers.add_parser("done", help="Mark a task as complete")
+    done_parser.add_argument("id", type=int, help="ID of the task to mark done")
+
+    delete_parser = subparsers.add_parser("delete", help="Delete a task")
+    delete_parser.add_argument("id", type=int, help="ID of the task to delete")
+
     args = parser.parse_args()
 
     if args.command == "add":
@@ -63,6 +90,16 @@ def main():
         else:
             for task in tasks:
                 print(format_task_line(task))
+    elif args.command == "done":
+        if mark_done(args.id):
+            print(f"Marked task {args.id} as done")
+        else:
+            print(f"No task with id {args.id}")
+    elif args.command == "delete":
+        if delete_task(args.id):
+            print(f"Deleted task {args.id}")
+        else:
+            print(f"No task with id {args.id}")
 
 
 if __name__ == "__main__":
